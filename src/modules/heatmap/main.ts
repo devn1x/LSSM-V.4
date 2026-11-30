@@ -62,13 +62,26 @@ export default <ModuleMainFunction>(async ({
     const getSubsettings = () =>
         heatmapMode === 'buildings' ? buildingsSettings : vehicleSettings;
 
+    // each step of the intensity setting changes the value for a solid red by this factor (≈ 1.6)
+    const intensityStepFactor = 2 ** (2 / 3);
+    // blur relative to the radius, matches the default blur of 15px for a radius of 250px
+    const blurPerRadius = 0.06;
+
     const getLayerOptions = (map: Map) => {
         const subsettings = getSubsettings();
+        const radius = subsettings.staticRadius
+            ? subsettings.radiusPx
+            : subsettings.radiusM / pxPerMeter(map);
         return {
-            radius: subsettings.staticRadius
-                ? subsettings.radiusPx
-                : subsettings.radiusM / pxPerMeter(map),
-            maxZoom: window.map.getMaxZoom() - subsettings.intensityMaxZoom,
+            radius,
+            // a fixed blur makes circles faint when zoomed out and solid when zoomed in
+            blur: subsettings.staticRadius ? undefined : radius * blurPerRadius,
+            // leaflet.heat scales the intensity by 2 per zoom level below maxZoom, 0 disables that
+            maxZoom: 0,
+            // the default setting (map max zoom) keeps max at 1, lower settings allow more overlaps
+            max:
+                intensityStepFactor **
+                (window.map.getMaxZoom() - subsettings.intensityMaxZoom),
         };
     };
 
